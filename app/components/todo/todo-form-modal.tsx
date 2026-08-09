@@ -3,6 +3,12 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import type { Todo } from "@/types/todo";
+import {
+  createTodoFormSchema,
+  editTodoFormSchema,
+  formatZodErrors,
+  type TodoFieldErrors,
+} from "@/lib/validations/todo";
 
 type TodoFormModalProps = {
   open: boolean;
@@ -10,7 +16,10 @@ type TodoFormModalProps = {
   todo: Todo | null;
   submitting: boolean;
   onClose: () => void;
-  onSubmit: (values: { title: string; completed: boolean }) => void;
+  onSubmit: (values: {
+    title: string;
+    completed?: boolean;
+  }) => Promise<TodoFieldErrors | void>;
 };
 
 export default function TodoFormModal({
@@ -23,11 +32,13 @@ export default function TodoFormModal({
 }: TodoFormModalProps) {
   const [title, setTitle] = useState(todo?.title ?? "");
   const [completed, setCompleted] = useState(todo?.completed ?? false);
+  const [fieldErrors, setFieldErrors] = useState<TodoFieldErrors>({});
 
   useEffect(() => {
     if (open) {
       setTitle(todo?.title ?? "");
       setCompleted(todo?.completed ?? false);
+      setFieldErrors({});
     }
   }, [open, todo]);
 
@@ -35,15 +46,23 @@ export default function TodoFormModal({
     return null;
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const trimmedTitle = title.trim();
 
-    if (!trimmedTitle) {
+    const schema = mode === "create" ? createTodoFormSchema : editTodoFormSchema;
+    const parsed = schema.safeParse({ title, completed });
+
+    if (!parsed.success) {
+      setFieldErrors(formatZodErrors(parsed.error));
       return;
     }
 
-    onSubmit({ title: trimmedTitle, completed });
+    setFieldErrors({});
+    const serverErrors = await onSubmit(parsed.data);
+
+    if (serverErrors) {
+      setFieldErrors(serverErrors);
+    }
   }
 
   return (
@@ -75,23 +94,50 @@ export default function TodoFormModal({
               id="todo-title"
               type="text"
               value={title}
-              onChange={(event) => setTitle(event.target.value)}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                if (fieldErrors.title) {
+                  setFieldErrors((current) => ({ ...current, title: undefined }));
+                }
+              }}
               placeholder="Enter todo title"
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-gray-500"
+              className={`w-full rounded-lg border px-3 py-2 outline-none focus:border-gray-500 ${
+                fieldErrors.title ? "border-red-500" : "border-gray-300"
+              }`}
               autoFocus
+              aria-invalid={Boolean(fieldErrors.title)}
+              aria-describedby={fieldErrors.title ? "todo-title-error" : undefined}
             />
+            {fieldErrors.title && (
+              <p id="todo-title-error" className="mt-1 text-sm text-red-600">
+                {fieldErrors.title}
+              </p>
+            )}
           </div>
 
           {mode === "edit" && (
-            <label className="flex items-center gap-2 text-sm text-gray-700">
-              <input
-                type="checkbox"
-                checked={completed}
-                onChange={(event) => setCompleted(event.target.checked)}
-                className="h-4 w-4 rounded border-gray-300"
-              />
-              Mark as completed
-            </label>
+            <div>
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={completed}
+                  onChange={(event) => {
+                    setCompleted(event.target.checked);
+                    if (fieldErrors.completed) {
+                      setFieldErrors((current) => ({
+                        ...current,
+                        completed: undefined,
+                      }));
+                    }
+                  }}
+                  className="h-4 w-4 rounded border-gray-300"
+                />
+                Mark as completed
+              </label>
+              {fieldErrors.completed && (
+                <p className="mt-1 text-sm text-red-600">{fieldErrors.completed}</p>
+              )}
+            </div>
           )}
 
           <div className="flex justify-end gap-3 pt-2">
@@ -104,8 +150,8 @@ export default function TodoFormModal({
             </button>
             <button
               type="submit"
-              disabled={submitting}
               className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+              disabled={submitting}
             >
               {submitting ? "Saving..." : mode === "create" ? "Create" : "Update"}
             </button>

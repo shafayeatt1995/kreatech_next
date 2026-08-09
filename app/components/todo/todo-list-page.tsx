@@ -14,6 +14,17 @@ import {
 import DeleteConfirmModal from "@/app/components/todo/delete-confirm-modal";
 import TodoFormModal from "@/app/components/todo/todo-form-modal";
 import type { PaginatedTodos, Todo } from "@/types/todo";
+import type { TodoFieldErrors } from "@/lib/validations/todo";
+
+type ApiErrorResponse = {
+  error?: string;
+  fieldErrors?: TodoFieldErrors;
+};
+
+async function parseApiFieldErrors(response: Response) {
+  const data = (await response.json().catch(() => ({}))) as ApiErrorResponse;
+  return data.fieldErrors;
+}
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("en-US", {
@@ -58,7 +69,10 @@ export default function TodoListPage({ initialData }: TodoListPageProps) {
     setDeleteOpen(true);
   }
 
-  async function handleFormSubmit(values: { title: string; completed: boolean }) {
+  async function handleFormSubmit(values: {
+    title: string;
+    completed?: boolean;
+  }): Promise<TodoFieldErrors | void> {
     setSubmitting(true);
     setError(null);
 
@@ -71,6 +85,11 @@ export default function TodoListPage({ initialData }: TodoListPageProps) {
         });
 
         if (!response.ok) {
+          const fieldErrors = await parseApiFieldErrors(response);
+          if (fieldErrors) {
+            return fieldErrors;
+          }
+
           throw new Error("Failed to create todo");
         }
 
@@ -78,14 +97,25 @@ export default function TodoListPage({ initialData }: TodoListPageProps) {
         setSelectedTodo(null);
         router.push("/todo?page=1");
         router.refresh();
-      } else if (selectedTodo) {
+        return;
+      }
+
+      if (selectedTodo) {
         const response = await fetch(`/api/todos/${selectedTodo.id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(values),
+          body: JSON.stringify({
+            title: values.title,
+            completed: values.completed ?? false,
+          }),
         });
 
         if (!response.ok) {
+          const fieldErrors = await parseApiFieldErrors(response);
+          if (fieldErrors) {
+            return fieldErrors;
+          }
+
           throw new Error("Failed to update todo");
         }
 

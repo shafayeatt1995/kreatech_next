@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { getTodos } from "@/lib/todos";
 import { prisma } from "@/lib/prisma";
+import {
+  createTodoSchema,
+  validationErrorResponse,
+} from "@/lib/validations/todo";
 
 function databaseErrorResponse(error: unknown) {
   console.error("[GET /api/todos]", error);
@@ -43,16 +47,31 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json();
-  const title = typeof body.title === "string" ? body.title.trim() : "";
+  let body: unknown;
 
-  if (!title) {
-    return NextResponse.json({ error: "Title is required" }, { status: 400 });
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      {
+        error: "Validation failed",
+        fieldErrors: { title: "Invalid request body" },
+      },
+      { status: 400 },
+    );
+  }
+
+  const parsed = createTodoSchema.safeParse(body);
+
+  if (!parsed.success) {
+    return NextResponse.json(validationErrorResponse(parsed.error), {
+      status: 400,
+    });
   }
 
   try {
     const todo = await prisma.todo.create({
-      data: { title },
+      data: { title: parsed.data.title },
     });
 
     return NextResponse.json(

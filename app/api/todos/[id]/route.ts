@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { getTodoById } from "@/lib/todos";
 import { prisma } from "@/lib/prisma";
+import {
+  updateTodoSchema,
+  validationErrorResponse,
+} from "@/lib/validations/todo";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -22,32 +26,41 @@ export async function PATCH(request: Request, context: RouteContext) {
   const todoId = Number(id);
 
   if (Number.isNaN(todoId)) {
-    return NextResponse.json({ error: "Invalid todo id" }, { status: 400 });
+    return NextResponse.json(
+      {
+        error: "Validation failed",
+        fieldErrors: { title: "Invalid todo id" },
+      },
+      { status: 400 },
+    );
   }
 
-  const body = await request.json();
-  const data: { title?: string; completed?: boolean } = {};
+  let body: unknown;
 
-  if (typeof body.title === "string") {
-    const title = body.title.trim();
-    if (!title) {
-      return NextResponse.json({ error: "Title is required" }, { status: 400 });
-    }
-    data.title = title;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      {
+        error: "Validation failed",
+        fieldErrors: { title: "Invalid request body" },
+      },
+      { status: 400 },
+    );
   }
 
-  if (typeof body.completed === "boolean") {
-    data.completed = body.completed;
-  }
+  const parsed = updateTodoSchema.safeParse(body);
 
-  if (Object.keys(data).length === 0) {
-    return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });
+  if (!parsed.success) {
+    return NextResponse.json(validationErrorResponse(parsed.error), {
+      status: 400,
+    });
   }
 
   try {
     const todo = await prisma.todo.update({
       where: { id: todoId },
-      data,
+      data: parsed.data,
     });
 
     return NextResponse.json({
