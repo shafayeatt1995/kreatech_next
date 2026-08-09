@@ -17,7 +17,7 @@ function databaseErrorResponse(error: unknown) {
     return NextResponse.json(
       {
         error:
-          "Database connection failed. Verify DATABASE_URL, database permissions, and that the schema has been pushed.",
+          "Database connection failed. Verify DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, and DB_NAME, then run bun run db:push.",
       },
       { status: 503 },
     );

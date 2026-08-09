@@ -19,8 +19,8 @@ export default async function Page({ searchParams }: PageProps) {
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 p-8">
         <h1 className="text-3xl font-semibold text-gray-900">Todos</h1>
         <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          Database connection failed. Verify `DATABASE_URL`, grant access to the
-          database user, then run `bun run db:push`.
+          Database connection failed. Verify `DB_HOST`, `DB_PORT`, `DB_USER`,
+          `DB_PASSWORD`, and `DB_NAME`, then run `bun run db:push`.
         </p>
       </main>
     );
