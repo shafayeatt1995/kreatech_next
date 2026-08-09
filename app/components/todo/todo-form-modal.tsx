@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { X } from "lucide-react";
 import type { Todo } from "@/types/todo";
 import {
@@ -22,29 +22,18 @@ type TodoFormModalProps = {
   }) => Promise<TodoFieldErrors | void>;
 };
 
-export default function TodoFormModal({
-  open,
+type TodoFormModalFormProps = Omit<TodoFormModalProps, "open">;
+
+function TodoFormModalForm({
   mode,
   todo,
   submitting,
   onClose,
   onSubmit,
-}: TodoFormModalProps) {
+}: TodoFormModalFormProps) {
   const [title, setTitle] = useState(todo?.title ?? "");
   const [completed, setCompleted] = useState(todo?.completed ?? false);
   const [fieldErrors, setFieldErrors] = useState<TodoFieldErrors>({});
-
-  useEffect(() => {
-    if (open) {
-      setTitle(todo?.title ?? "");
-      setCompleted(todo?.completed ?? false);
-      setFieldErrors({});
-    }
-  }, [open, todo]);
-
-  if (!open) {
-    return null;
-  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -159,5 +148,31 @@ export default function TodoFormModal({
         </form>
       </div>
     </div>
+  );
+}
+
+export default function TodoFormModal({
+  open,
+  mode,
+  todo,
+  submitting,
+  onClose,
+  onSubmit,
+}: TodoFormModalProps) {
+  if (!open) {
+    return null;
+  }
+
+  const formKey = mode === "edit" && todo ? `edit-${todo.id}` : "create";
+
+  return (
+    <TodoFormModalForm
+      key={formKey}
+      mode={mode}
+      todo={todo}
+      submitting={submitting}
+      onClose={onClose}
+      onSubmit={onSubmit}
+    />
   );
 }
