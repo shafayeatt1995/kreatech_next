@@ -1,5 +1,5 @@
-import TodoApp from "./components/todo-app";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <TodoApp />;
+  redirect("/todo");
 }

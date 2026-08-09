@@ -1,9 +1,21 @@
 import { NextResponse } from "next/server";
+import { getTodoById } from "@/lib/todos";
 import { prisma } from "@/lib/prisma";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
 };
+
+export async function GET(_request: Request, context: RouteContext) {
+  const { id } = await context.params;
+  const todo = await getTodoById(Number(id));
+
+  if (!todo) {
+    return NextResponse.json({ error: "Todo not found" }, { status: 404 });
+  }
+
+  return NextResponse.json(todo);
+}
 
 export async function PATCH(request: Request, context: RouteContext) {
   const { id } = await context.params;
@@ -38,7 +50,11 @@ export async function PATCH(request: Request, context: RouteContext) {
       data,
     });
 
-    return NextResponse.json(todo);
+    return NextResponse.json({
+      ...todo,
+      createdAt: todo.createdAt.toISOString(),
+      updatedAt: todo.updatedAt.toISOString(),
+    });
   } catch {
     return NextResponse.json({ error: "Todo not found" }, { status: 404 });
   }

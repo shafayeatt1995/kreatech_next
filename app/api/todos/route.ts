@@ -1,12 +1,45 @@
 import { NextResponse } from "next/server";
+import { getTodos } from "@/lib/todos";
 import { prisma } from "@/lib/prisma";
 
-export async function GET() {
-  const todos = await prisma.todo.findMany({
-    orderBy: { createdAt: "desc" },
-  });
+function databaseErrorResponse(error: unknown) {
+  console.error("[GET /api/todos]", error);
 
-  return NextResponse.json(todos);
+  const message =
+    error instanceof Error ? error.message : "Database request failed";
+
+  if (
+    message.includes("denied access") ||
+    message.includes("pool timeout") ||
+    message.includes("ECONNREFUSED") ||
+    message.includes("ENOTFOUND")
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Database connection failed. Verify DATABASE_URL, database permissions, and that the schema has been pushed.",
+      },
+      { status: 503 },
+    );
+  }
+
+  return NextResponse.json({ error: "Failed to load todos" }, { status: 500 });
+}
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const page = Math.max(1, Number(searchParams.get("page")) || 1);
+  const limit = Math.min(
+    50,
+    Math.max(1, Number(searchParams.get("limit")) || 10),
+  );
+
+  try {
+    const result = await getTodos(page, limit);
+    return NextResponse.json(result);
+  } catch (error) {
+    return databaseErrorResponse(error);
+  }
 }
 
 export async function POST(request: Request) {
@@ -17,9 +50,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Title is required" }, { status: 400 });
   }
 
-  const todo = await prisma.todo.create({
-    data: { title },
-  });
+  try {
+    const todo = await prisma.todo.create({
+      data: { title },
+    });
 
-  return NextResponse.json(todo, { status: 201 });
+    return NextResponse.json(
+      {
+        ...todo,
+        createdAt: todo.createdAt.toISOString(),
+        updatedAt: todo.updatedAt.toISOString(),
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    return databaseErrorResponse(error);
+  }
 }
