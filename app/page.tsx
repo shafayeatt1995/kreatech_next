@@ -1,5 +1,5 @@
-import React from "react";
+import TodoApp from "./components/todo-app";
 
-export default function page() {
-  return <div>page</div>;
+export default function Page() {
+  return <TodoApp />;
 }
